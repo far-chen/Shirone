@@ -22,6 +22,7 @@ interface Props {
 const className = Astro.props.class;
 const style = Astro.props.style;
 const options = resolveMusicOptions(musicConfig);
+const fullPlayer = musicConfig.fullPlayer !== false;
 const showLyrics = musicConfig.showLyrics === true;
 const lyrics = showLyrics ? await import("@utils/music/lyric-source") : null;
 const configuredTracks =
@@ -74,6 +75,25 @@ const optimizedOptions = options
 								translation: input?.translation,
 							};
 					}
+					const hd = track.coverHD && input?.coverHD?.trim();
+					if (hd) {
+						const asset = await resolveImageAsset(hd);
+						if (typeof asset !== "string") {
+							const width = Math.min(1080, asset.width);
+							const image = await getImage({
+								src: asset,
+								width,
+								format: "webp",
+								quality: 85,
+								widths: [...[480, 768].filter((size) => size < width), width],
+							});
+							track = {
+								...track,
+								coverHD: image.src,
+								coverHDSrcset: image.srcSet.attribute,
+							};
+						}
+					}
 					const configuredCover = input?.cover ?? original.cover;
 					if (!configuredCover) return track;
 					const asset = await resolveImageAsset(configuredCover);
@@ -93,7 +113,7 @@ const optimizedOptions = options
 					);
 					return {
 						...track,
-						cover: candidates.at(-1)?.image.src ?? asset.src,
+						cover: (candidates[1] ?? candidates[0]).image.src,
 						coverSrcset: candidates
 							.map(({ image, width }) => `${image.src} ${width}w`)
 							.join(", "),
@@ -120,6 +140,16 @@ const initialLyrics =
 	initial &&
 	(musicConfig.lyricsById?.[initial.id]?.lyrics ?? initial.lyrics)?.trim();
 const labels = {
+	...(fullPlayer && {
+		full: {
+			viewError: i18n(I18nKey.musicViewError),
+			playerTitle: i18n(I18nKey.musicPlayerTitle),
+			lyricsTitle: i18n(I18nKey.musicLyrics),
+			queueTitle: i18n(I18nKey.musicQueue),
+			coverTitle: i18n(I18nKey.musicCover),
+			close: i18n(I18nKey.close),
+		},
+	}),
 	...(hasLyrics && {
 		lyrics: {
 			follow: i18n(I18nKey.musicFollowLyrics),
@@ -139,6 +169,15 @@ const labels = {
 	modeShuffle: i18n(I18nKey.musicModeShuffle),
 	progress: i18n(I18nKey.musicProgress),
 	volume: i18n(I18nKey.musicVolume),
+	coverEffect: i18n(I18nKey.musicCoverEffect),
+	coverEffectNames: {
+		"rotating-cookie": i18n(I18nKey.musicEffectCookie),
+		"swaying-square": i18n(I18nKey.musicEffectSwayingSquare),
+		circle: i18n(I18nKey.musicEffectCircle),
+		"rounded-square": i18n(I18nKey.musicEffectRoundedSquare),
+		disc: i18n(I18nKey.musicEffectDisc),
+		slanted: i18n(I18nKey.musicEffectSlanted),
+	},
 	showPlaylist: i18n(I18nKey.musicShowPlaylist),
 	hidePlaylist: i18n(I18nKey.musicHidePlaylist),
 	empty: i18n(I18nKey.musicEmpty),
@@ -163,7 +202,11 @@ const labels = {
 			class={className}
 			style={style}
 		>
-			{hasLyrics && <button hidden={!initialLyrics} slot="action" type="button" class="music-lyrics-toggle m3-state-layer" aria-label={i18n(I18nKey.musicLyrics)} title={i18n(I18nKey.musicLyrics)} aria-expanded="false" aria-controls="sidebar-music-lyrics"><Icon icon="material-symbols:lyrics-rounded" /></button>}
+			{hasLyrics && <button hidden={!initialLyrics} slot="action" type="button" class="music-lyrics-toggle music-header-action m3-state-layer" aria-label={i18n(I18nKey.musicLyrics)} title={i18n(I18nKey.musicLyrics)} aria-expanded="false" aria-controls="sidebar-music-lyrics"><Icon icon="material-symbols:lyrics-rounded" /></button>}
+			{fullPlayer && <button slot="action" type="button" class="music-expand music-header-action m3-state-layer" aria-haspopup="dialog"
+				aria-label={i18n(I18nKey.musicExpand)} title={i18n(I18nKey.musicExpand)}>
+				<Icon icon="material-symbols:open-in-full-rounded" />
+			</button>}
 			<MusicSidebarClient client:load options={optimizedOptions} {labels} />
 		</WidgetLayout>
 	</>

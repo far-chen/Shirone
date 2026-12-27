@@ -8,6 +8,7 @@ import type {
 	TrackDescriptor,
 } from "../types/musicConfig.ts";
 import { withUserConfig } from "../utils/config-overlay.ts";
+import { isMusicCoverEffect } from "../utils/music/cover-shapes.ts";
 import {
 	ABSOLUTE_MEDIA_SOURCE,
 	musicTrackId,
@@ -61,6 +62,8 @@ import {
  *      meting: { server: "tencent", type: "playlist", id: "你的QQ音乐歌单ID", preload: "metadata" }
  *    - server 默认 netease，酷狗使用 kugou。type 默认 playlist，也可按接口支持选择 song、album、artist。
  *      id 填对应资源的 ID 字符串。自定义 api 模板见下方配置；接口应允许跨域读取并返回曲目数组。
+ *    - 完整播放器会尝试升级已识别的网易云、QQ、酷狗和酷我 HTTPS 封面地址；其他地址沿用原图。
+ *      支持范围按实际返回的封面地址判断，不代表默认接口支持所有歌单，详见配置 README。
  *
  * 4. "mixed"（混合增强模式，推荐）：
  *    - 数据源：本地曲目（src/data/music.ts）+ Meting API 远端歌单自动合并
@@ -85,6 +88,9 @@ export const musicConfig: MusicConfig = withUserConfig("music", {
 	parseMetadata: false,
 	// 省略时关闭。有来源才显示入口；同名 .lrc 可独立使用，内嵌歌词还需开启 parseMetadata。
 	showLyrics: true,
+	// 完整播放器：默认开启，省略时同样开启。桌面端展开双栏面板，窄屏设备全屏显示。
+	// 设为 false 时不生成展开入口、完整播放器脚本、样式和高清封面候选，侧栏控制、歌单和 showLyrics 独立生效。
+	fullPlayer: true,
 	// 按曲目 ID 覆盖歌词或翻译，在线曲目用歌曲 ID，示例：
 	// lyricsById: { "meting-netease-12345": { lyrics: "/music/demo.lrc", translation: "/music/demo.zh.lrc" } },
 	// tracks: [
@@ -93,6 +99,8 @@ export const musicConfig: MusicConfig = withUserConfig("music", {
 	// 		title: "示例曲目",
 	// 		artist: "艺术家",
 	// 		cover: "/assets/music/cover/example.webp",
+	// 		// 可选：仅打开完整播放器显示封面时加载。省略时继续使用上面的普通封面。
+	// 		coverHD: "/assets/music/cover/example-hd.webp",
 	// 		source: "/assets/music/url/example.mp3",
 	// 		duration: 240,
 	// 		lyrics: "/music/demo.lrc",
@@ -109,7 +117,11 @@ export const musicConfig: MusicConfig = withUserConfig("music", {
 		// "metadata"（取）| "none"（默认，播放或展开歌单时请求；纯在线模式在请求前显示「尚未请求」）
 		preload: "none",
 	},
-	// 暂停时为正圆，播放时图片固定，仅轮廓运动："rotating-cookie"（默认，曲奇形旋转）或 "swaying-square"（圆角方形轻摆）。
+	// 初始封面特效（点击封面可循环切换，刷新后回到此处配置；减弱动态效果时不旋转、过渡直接到位）：
+	// "rotating-cookie"（默认，十二瓣曲奇轮廓 30s/圈旋转，暂停收回正圆，图片固定）
+	// "swaying-square"（圆角方形轮廓 ±10° 轻摆、8s 往返，暂停收回正圆，图片固定）
+	// "circle"（静态正圆） | "rounded-square"（静态 30% 比例圆角方形） | "slanted"（静态圆润斜切轮廓）
+	// "disc"（唱片：图片本体 20s/圈自转，播放时展开 3% 半径轴心孔与细暗环，暂停闭合暗纹并停在当前角度）
 	coverEffect: "rotating-cookie",
 	// 初始音量 0–1，浏览器已保存的音量优先。
 	defaultVolume: 0.7,
@@ -130,6 +142,7 @@ function normalizeTrack(
 	track: MusicTrackInput,
 	usedIds: Set<string>,
 	parseMetadata: boolean,
+	fullPlayer: boolean,
 ): TrackDescriptor | null {
 	const source = normalizeMediaSource(track.source);
 	if (!source) return null;
@@ -156,6 +169,8 @@ function normalizeTrack(
 	const cover = track.cover
 		? (normalizeMediaSource(track.cover) ?? undefined)
 		: undefined;
+	const coverHD =
+		fullPlayer && track.coverHD && normalizeMediaSource(track.coverHD);
 	const duration =
 		typeof track.duration === "number" &&
 		Number.isFinite(track.duration) &&
@@ -170,6 +185,7 @@ function normalizeTrack(
 		source,
 		artist,
 		cover,
+		...(coverHD && coverHD !== cover && { coverHD }),
 		duration,
 		...(album && { album }),
 	});
@@ -195,7 +211,9 @@ export function resolveMusicOptions(
 
 	const provider: MusicProvider = config.provider ?? "local";
 	const defaults = {
-		coverEffect: config.coverEffect ?? "rotating-cookie",
+		coverEffect: isMusicCoverEffect(config.coverEffect)
+			? config.coverEffect
+			: "rotating-cookie",
 		defaultVolume: clampMusicVolume(config.defaultVolume),
 		defaultMode: config.defaultMode,
 	};
@@ -221,7 +239,12 @@ export function resolveMusicOptions(
 	const usedIds = new Set<string>();
 	const playlist = rawTracks
 		.map((track) =>
-			normalizeTrack(track, usedIds, config.parseMetadata === true),
+			normalizeTrack(
+				track,
+				usedIds,
+				config.parseMetadata === true,
+				config.fullPlayer !== false,
+			),
 		)
 		.filter((track): track is TrackDescriptor => track !== null);
 

@@ -1,8 +1,17 @@
+import type { MusicCoverEffect } from "../utils/music/cover-shapes.ts";
+
 export type PlaybackMode = "sequence" | "repeat-one" | "shuffle";
 
 export type MusicProvider = "local" | "meting" | "custom" | "mixed";
 
-export type MetingServer = "netease" | "tencent" | "kugou" | "xiami" | "baidu";
+export type MetingServer =
+	| "netease"
+	| "tencent"
+	| "kugou"
+	| "xiami"
+	| "baidu"
+	| "kuwo"
+	| (string & {});
 
 export type MetingType = "playlist" | "song" | "album" | "artist";
 
@@ -29,6 +38,11 @@ export interface TrackDescriptor {
 	readonly translation?: string;
 	readonly source: string;
 	readonly cover?: string;
+	/** 完整播放器专用高清封面；本地曲目省略时沿用普通封面。 */
+	readonly coverHD?: string;
+	readonly coverHDSrcset?: string;
+	/** 标记 Meting 返回的普通封面；只有完整播放器会识别可升级的地址。 */
+	readonly metingCover?: boolean;
 	/** 构建期生成的封面候选；远程 Meting 曲目保持为空。 */
 	readonly coverSrcset?: string;
 	readonly coverSizes?: string;
@@ -61,8 +75,13 @@ export interface MetingMusicConfig {
 }
 
 export interface MusicConfig {
-	/** 封面动效：rotating-cookie（默认，曲奇形旋转）或 swaying-square（圆角方形轻摆）。 */
-	readonly coverEffect?: "swaying-square" | "rotating-cookie";
+	/**
+	 * 初始封面特效（默认 rotating-cookie）：rotating-cookie（曲奇轮廓旋转）、
+	 * swaying-square（圆角方形轻摆）、circle（静态正圆）、rounded-square（静态圆角方形）、
+	 * disc（唱片自转与轴心孔）、slanted（静态斜切圆角轮廓）。
+	 * 用户可点击封面循环切换所有特效；省略或传入未知值时回退 rotating-cookie。
+	 */
+	readonly coverEffect?: MusicCoverEffect;
 	/** 是否全局启用音乐功能 */
 	readonly enable: boolean;
 	/** 音频数据源模式：local（本地曲目） | meting（Meting 远端歌单） | custom（显式传入 tracks） | mixed（本地与远端歌单合并） */
@@ -73,6 +92,8 @@ export interface MusicConfig {
 	readonly parseMetadata?: boolean;
 	/** 有歌词来源时显示入口，省略时关闭。 */
 	readonly showLyrics?: boolean;
+	/** 完整播放器入口，默认开启。关闭后仍可使用侧栏播放控制、歌词和队列。 */
+	readonly fullPlayer?: boolean;
 	/** 按播放器曲目 ID 分别覆盖原文、译文。 */
 	readonly lyricsById?: Readonly<
 		Record<string, Pick<TrackDescriptor, "lyrics" | "translation">>

@@ -112,7 +112,7 @@ export const siteConfig: SiteConfig = withUserConfig("site", {
 | --- | --- |
 | `footerConfig.ts` | 页脚自定义 HTML 注入开关（控制是否读取并注入 `src/config/FooterConfig.html`，关闭时零开销） |
 | `siteConfig.ts` | 站点部署 URL / base 路径 / 标题标识 / 语言 / IANA 时区 / HCT 主题色 / 背景纹理系统 / 显示设置浮层开关 / 横幅 / TOC 深度 / 进度条 / favicon（含 `getDefaultStyle` / `getDefaultSpec` / `resolveDisplaySettings` 回退值） |
-| `profileConfig.ts` | 博主资料：头像 / 名称 / 简介 / 社交链接 |
+| `profileConfig.ts` | 博主资料：头像 / 名称 / 简介 / 社交链接 / [手机导航抽屉插画](#手机导航抽屉) |
 | `licenseConfig.ts` | 文章版权声明（全站默认；单篇可用 frontmatter `license` 覆写） |
 | `expressiveCodeConfig.ts` | 代码块明暗主题 |
 | `navBarConfig.ts` | 导航栏链接（`LinkPresets` 预设表 + 组装） |
@@ -137,6 +137,20 @@ export const siteConfig: SiteConfig = withUserConfig("site", {
 | `seriesConfig.ts` | 系列连载：`/series/` 索引与 `/series/<slug>/` 详情页总开关（默认开启）、索引页 `title`/`description`（`$t:` i18n 引用或字面量，描述留空用动态汇总）、文章内系列块位置 `cardPosition: "top" \| "bottom"`（top = 元信息区下方、正文之前；bottom = 正文之后、版权/分享/延伸阅读之前）；支持内容仓 `config/series.yaml` 覆盖（领域键 `series`）。关闭时系列页 404、导航/侧栏/sitemap 入口裁剪、文章内系列卡消失（系列实体与文章 frontmatter 见 `shirone-writing` 与内容分离文档） |
 
 非首页 Banner 的标题、说明和可选日期由各页面通过 `MainGridLayout` 提供，并在 Swup 导航后从被替换的主内容容器同步。该上下文默认显示、不设配置开关；说明为空或与标题相同时自动省略，移动端非首页仍沿用紧凑布局并隐藏 Banner。
+
+## 手机导航抽屉
+
+点击窄屏顶栏左侧的菜单按钮打开抽屉。要调整菜单顺序、链接或折叠分组，修改 `navBarConfig.links`；要调整顶部头像、名称和社交按钮，修改 `profileConfig` 的 `avatar`、`name` 和 `links`。这些资料与侧栏资料卡共用，隐藏资料卡不会隐藏抽屉。`aboutConfig.enable` 关闭时，头像仍显示，但不再链接到关于页。
+
+`profileConfig.drawerIllustration` 默认使用 `assets/images/drawer.png`。可直接修改 `src/config/profileConfig.ts` 中的字段，或在内容仓的 `config/profile.yaml` 中覆盖：
+
+```yaml
+drawerIllustration: "assets/images/my-drawer.webp"
+```
+
+相对路径从 `src/` 解析，`/images/my-drawer.webp` 对应 `public/images/my-drawer.webp`，也可填写完整 HTTPS 地址。推荐透明背景的 PNG 或 WebP。**关闭插画请显式写 `drawerIllustration: ""`**，删除 YAML 覆盖项会恢复主题默认值。
+
+插画首次打开抽屉时才会挂载。它在导航下方等比缩放，短屏或分组展开时可向下滚动查看。留空时不生成图片节点、不占空间。交互和验证见[手机导航抽屉与内容侧栏](../../docs/sidebar-system.md#手机导航抽屉与内容侧栏)。
 
 ## 侧栏编排与页框宽度
 
@@ -314,6 +328,12 @@ tracks: [
 
 替换示例地址后使用。此模式只读取 `tracks`，至少保留一首有效曲目；无需配置 `meting`。
 
+### 完整播放器开关
+
+`musicConfig.fullPlayer` 默认为 `true`，旧配置省略该字段也会显示标题最右侧的展开按钮。桌面端打开双栏播放器，窄屏打开全屏视图。首次点击时才加载对应脚本与样式。
+
+只需要侧栏时，在 `musicConfig.ts` 中设置 `fullPlayer: false`，保留 `enable: true`。重新构建后，页面不输出展开入口、弹窗和专用文案，也不生成完整播放器分包或额外的大封面候选图。侧栏播放控制、歌单与 `showLyrics` 不受影响。
+
 ### 侧栏歌词
 
 `showLyrics: true` 允许有歌词来源的当前曲目显示标题栏按钮，省略或关闭时隐藏。仅发布有权分享的歌词。
@@ -341,6 +361,42 @@ lyricsById: {
 
 ### 封面、音量和播放模式
 
-`coverEffect` 控制桌面和移动端的封面动效：`"rotating-cookie"`（默认，曲奇形旋转）或 `"swaying-square"`（圆角方形轻摆）。封面图始终固定，仅裁切轮廓运动：十二瓣曲奇每 30 秒转一圈，圆角方形每 8 秒在 ±10° 之间往返一次。暂停时两种轮廓均平滑变回正圆，播放时再从正圆展开。开启减弱动态效果时直接切换静态轮廓。
+普通封面填 `cover`。本地、混合歌单中的手填曲目及 `custom` 曲目，只有明确指定 `coverHD` 才会加载高清图。未填时完整播放器沿用普通图或内嵌缩略图，不猜测原图地址。
+
+```ts
+{
+  id: "demo", title: "示例曲目", source: "/music/demo.mp3",
+  cover: "/music/demo-small.webp",
+  coverHD: "assets/images/music/hd/demo.webp",
+}
+```
+
+- 相对 `src/` 的高清原图按原宽生成最大 480、768、1080 像素的 WebP 候选，不放大原图。`public/` 下的文件用 `/music/demo-hd.webp` 这类路径，外链用 HTTPS；两者按原地址加载，建议提前压缩。只需把同一张本地原图用于两个尺寸时，可将 `cover` 和 `coverHD` 都填成同一个 `src/` 相对路径。
+- 普通图优先使用显式 `cover`，缺省时可用 `parseMetadata` 提取的内嵌缩略图；显式 `coverHD` 仅覆盖完整播放器的前景图。背景保留普通图。
+- 大封面显示时才按实际展示宽度和设备像素密度请求当前曲目的高清图，解码后淡入。切歌、关闭或切入手机歌词／队列会取消未完成的高清加载；请求失败、跨域被拒或 8 秒超时均保留普通图。关闭 `fullPlayer` 时不生成高清候选，也不打包专用解析模块。
+- 网易云：已带 `param` 的网易云 CDN 方形缩略图可直接切到 480、768、1080。默认 Meting 的 `pic` 地址需要一次跨域 HEAD 才能获取 CDN 地址；同一会话复用已解析的地址。
+- QQ 音乐：已识别的 QQ 专辑 CDN 缩略图及默认 Meting `pic` 地址直接选 500 或 800 档，不额外探测；实际尺寸受源图限制，800 档可能返回更小的图片。
+- 酷狗：已识别的 `imge.kugou.com/stdmusic/` 数字尺寸路径可直接换成原图，避免 CDN 插值放大；默认 Meting 未验证能返回有效酷狗歌单或封面，需使用返回该 CDN 地址的服务。
+- 酷我：已识别的 `img*.kuwo.cn/star/albumcover/` 专辑缩略图可直接选 500 或 800 档；缺图时回退。默认 Meting 未验证能返回有效酷我封面。
+- 咪咕、Apple Music、Spotify、YouTube Music、Bilibili，以及未识别的自定义接口或带签名的图片地址，沿用接口返回的原图，不探测。自定义接口直接返回上述已识别的 CDN 地址时仍可升级。
+
+`coverEffect` 设置封面初始特效，共 6 种可选值；省略或填写未知值时回退为 `"rotating-cookie"`：
+
+| 值 | 视觉与动效 | 暂停与恢复播放 |
+| --- | --- | --- |
+| `"rotating-cookie"`（默认） | 十二瓣曲奇裁切轮廓每 30 秒转一圈，封面图片固定不动，只有轮廓旋转 | 轮廓平滑收回正圆；恢复播放再展开，从原角度继续旋转 |
+| `"swaying-square"` | 圆角方形裁切轮廓在 ±10° 之间每 8 秒正弦往返轻摆，封面图片固定 | 轮廓平滑收回正圆，恢复播放后重新展开 |
+| `"circle"` | 标准静态正圆，播放与暂停都不附加运动 | 保持正圆，不强制运动 |
+| `"rounded-square"` | 30% 宽度比例圆角的柔和圆角方形，圆角随封面尺寸等比缩放，完整展示封面画面 | 保持圆角方形，不强制运动 |
+| `"disc"` | 正圆唱片：封面图片本体每 20 秒匀速自转一圈（普通图与高清图在同一旋转层内严格同步），播放时展开半径 3% 的中心轴心孔与半径 32% 的单圈细暗纹 | 轴心孔平滑闭合、细暗纹淡出，图片停在当时角度不回正；恢复播放接着当前角度继续旋转 |
+| `"slanted"` | 圆润斜切平行四边形裁切（约 13° 剪切倾角、相切圆弧圆角、左右对称留白），图片固定 | 保持静态轮廓，不强加运动 |
+
+点击与状态约定：
+
+- **侧栏封面**：点击在 6 种特效间按 `rotating-cookie → swaying-square → circle → rounded-square → disc → slanted` 顺序循环切换（从最后一种回到第一种，从配置指定的初始项继续向后循环）。
+- **完整播放器封面**：桌面端点击封面同样循环切换，并与侧栏封面共享同一个当前特效实时同步。窄屏移动端完整播放器保留「点击封面打开歌词、点封面按钮返回」的原有交互；移动端需要换特效时点击侧栏封面即可，特效会带进完整播放器。
+- **反馈与无障碍**：封面是可聚焦的原生按钮（`Enter` / `Space` 均可触发），点击感沿用个人信息卡头像的方式：悬停、键盘聚焦或按压时封面内部浮出压暗遮罩与居中的形状图标，按压（含触屏 `data-pressed`）时遮罩进一步加深，不叠加文字标题或外置角标；遮罩位于裁切层内且在旋转层外，唱片自转时图标不跟着转。屏幕阅读器通过 `aria-label` 获知当前特效名称与切换动作。
+- **减弱动态效果**：系统 `prefers-reduced-motion: reduce` 与站点手动 `html.motion-reduced` 开启时，所有封面旋转与形变直接静态切换，不播放动画过程。
+- **持久范围**：切换结果保存在当前页面会话的组件状态中，侧栏在 Swup 站内导航间保持不丢失，刷新或重新直接加载页面后回到 `coverEffect` 配置值（不写 `localStorage`）。侧栏封面切换不依赖 `fullPlayer` 开关，`fullPlayer: false` 时依然可用。
 
 `defaultVolume` 范围为 0–1，示例为 `0.7`，浏览器保存的音量优先。`defaultMode` 可选 `sequence`（顺序，当前示例）、`repeat-one`（单曲循环）、`shuffle`（随机）。播放器挂载后由持久侧栏运行时持有当前曲目、播放位置、音量与模式，Swup 站内导航不应重新读取默认值或重建播放器。

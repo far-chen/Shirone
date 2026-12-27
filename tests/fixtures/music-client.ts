@@ -11,6 +11,14 @@ const musicSidebarStyles = new Promise<string>((resolve, reject) => {
 });
 
 export const fixtureLabels = {
+	full: {
+		viewError: "Could not load this view.",
+		playerTitle: "Music player",
+		lyricsTitle: "Lyrics",
+		queueTitle: "Queue",
+		coverTitle: "Album cover",
+		close: "Close",
+	},
 	previous: "Previous track",
 	play: "Play",
 	pause: "Pause",
@@ -23,6 +31,15 @@ export const fixtureLabels = {
 	modeShuffle: "Shuffle",
 	progress: "Progress: {current} of {duration}",
 	volume: "Volume: {volume}%",
+	coverEffect: "Switch cover effect (current: {effect})",
+	coverEffectNames: {
+		"rotating-cookie": "Rotating cookie",
+		"swaying-square": "Swaying square",
+		circle: "Circle",
+		"rounded-square": "Rounded square",
+		disc: "Spinning record",
+		slanted: "Slanted",
+	},
 	showPlaylist: "Show playlist",
 	hidePlaylist: "Hide playlist",
 	empty: "No tracks available",
@@ -162,9 +179,12 @@ export async function mountMusicClient(
 			if (lyrics) {
 				const widget = document.createElement("widget-layout");
 				const button = document.createElement("button");
-				button.className = "music-lyrics-toggle";
+				button.className = "music-lyrics-toggle music-header-action";
 				button.textContent = "歌词";
-				host.prepend(button);
+				const expand = document.createElement("button");
+				expand.className = "music-expand music-header-action";
+				expand.textContent = "Expand player";
+				host.prepend(button, expand);
 				widget.append(host);
 				document.body.prepend(widget);
 			} else document.body.prepend(host);
