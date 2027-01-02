@@ -37,7 +37,7 @@ export const siteConfig: SiteConfig = withUserConfig("site", {
 	localization: {
 		enable: true,
 		locales: { en: "/", zh_CN: "/zh/", ja: "/ja/" },
-		prefixDefaultLocale: false,
+		prefixDefaultLocale: true,
 	},
 	// IANA time zone for precise post and moment timestamps. It is independent of lang.
 	timeZone: "Asia/Shanghai",
